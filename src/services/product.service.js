@@ -70,6 +70,18 @@ export const productService = {
 
   /*
   |--------------------------------------------------------------------------
+  | RUN THE AUTOMATIC CHECK AGAIN — upload server, admin-only
+  |--------------------------------------------------------------------------
+  | Answers with the listing marked "checking"; the verdict lands on it a
+  | little later, so poll get(id) to see it.
+  */
+
+  requestPolicyReview(id) {
+    return uploadApi.post(`/upload/product/${id}/policy-review`);
+  },
+
+  /*
+  |--------------------------------------------------------------------------
   | REVIEWS — main API
   |--------------------------------------------------------------------------
   */

@@ -1,7 +1,9 @@
 import {
+  Avatar,
   Box,
   Button,
   Chip,
+  IconButton,
   Paper,
   Stack,
   Table,
@@ -17,179 +19,202 @@ import {
   AutoAwesomeRounded,
   CheckRounded,
   CloseRounded,
-  HourglassTopRounded,
-  ReportProblemRounded
+  ImageNotSupportedRounded,
+  VisibilityRounded
 } from "@mui/icons-material";
-import { formatCurrency } from "../../utils/formatters";
 
-const STATUS_COLORS = {
-  pending: "warning",
-  approved: "success",
-  active: "success",
-  rejected: "error"
-};
+import { formatCurrency, formatDate } from "../../utils/formatters";
+import {
+  STATUS_META,
+  aiCheckState,
+  imageSrc,
+  listingImages,
+  productId,
+  productTitle
+} from "./productReviewHelpers";
 
 /*
- * What the automatic policy check made of a listing, written on it by the
- * upload server. A listing only reaches this table pending if the check
- * flagged it or could not run, so the reasons are the whole point: they say
- * what to look at before approving or rejecting.
+ * One row per listing, with enough to triage at a glance: the cover photo,
+ * what it is, who's selling it, and what the automatic check said. The full
+ * listing — every photo, the description, the check's reasons — opens in the
+ * review dialog, which is where a decision should be made.
  */
-function PolicyReview({ review }) {
-  if (!review) return null;
-
-  const { decision, reasons = [], summary, failed } = review;
-
-  if (decision === "checking") {
+export default function ProductTable({ products = [], busyId = null, onOpen, onModerate }) {
+  if (products.length === 0) {
     return (
-      <Caption icon={<HourglassTopRounded sx={{ fontSize: 14 }} />} color="text.secondary">
-        Being checked automatically…
-      </Caption>
+      <Paper variant="outlined" sx={{ p: 6, textAlign: "center", borderRadius: 3 }}>
+        <Typography fontWeight={700}>Nothing here</Typography>
+        <Typography variant="body2" color="text.secondary">
+          No listings match this filter.
+        </Typography>
+      </Paper>
     );
   }
 
-  /*
-   * An automatic approval is already marked by the "auto" chip beside the
-   * status, so there is nothing to add here.
-   */
-  if (decision !== "flag") return null;
-
   return (
-    <Box sx={{ mt: 0.75, maxWidth: 340 }}>
-      <Caption
-        icon={<ReportProblemRounded sx={{ fontSize: 14 }} />}
-        color={failed ? "text.secondary" : "warning.main"}
-      >
-        {failed ? "Not checked automatically" : "Flagged by the automatic check"}
-      </Caption>
-
-      {summary && (
-        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.25 }}>
-          {summary}
-        </Typography>
-      )}
-
-      {reasons.length > 0 && (
-        <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2 }}>
-          {reasons.map((reason, index) => (
-            <Box component="li" key={index} sx={{ mb: 0.25 }}>
-              <Typography variant="caption" sx={{ fontWeight: 700 }}>
-                {reason.rule}
-              </Typography>
-              {reason.detail && (
-                <Typography variant="caption" color="text.secondary">
-                  {" "}
-                  — {reason.detail}
-                </Typography>
-              )}
-            </Box>
-          ))}
-        </Box>
-      )}
-
-      <Typography variant="caption" color="text.disabled" sx={{ display: "block", mt: 0.25 }}>
-        A suggestion, not a decision — check the listing yourself.
-      </Typography>
-    </Box>
-  );
-}
-
-function Caption({ icon, color, children }) {
-  return (
-    <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mt: 0.5, color }}>
-      {icon}
-      <Typography variant="caption" sx={{ fontWeight: 700 }}>
-        {children}
-      </Typography>
-    </Stack>
-  );
-}
-
-export default function ProductTable({ products = [], busyId = null, onModerate }) {
-  return (
-    <TableContainer component={Paper}>
-      <Table>
+    <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 3 }}>
+      <Table size="medium">
         <TableHead>
-          <TableRow>
-            <TableCell>Product</TableCell>
-            <TableCell>Category</TableCell>
-            <TableCell>Price</TableCell>
+          <TableRow sx={{ "& th": { fontWeight: 700, color: "text.secondary", fontSize: 13, whiteSpace: "nowrap" } }}>
+            <TableCell>Listing</TableCell>
+            <TableCell sx={{ display: { xs: "none", md: "table-cell" } }}>Seller</TableCell>
+            <TableCell align="right">Price</TableCell>
+            <TableCell sx={{ display: { xs: "none", lg: "table-cell" } }}>Submitted</TableCell>
             <TableCell>Status</TableCell>
-            {onModerate && <TableCell>Actions</TableCell>}
+            <TableCell align="right">Actions</TableCell>
           </TableRow>
         </TableHead>
+
         <TableBody>
-          {products.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={onModerate ? 5 : 4}>
-                <Typography color="text.secondary">No products found.</Typography>
-              </TableCell>
-            </TableRow>
-          )}
           {products.map((product) => {
-            const status = product.status || "active";
-            const id = product.id || product._id;
+            const id = productId(product);
+            const status = String(product.status || "active").toLowerCase();
+            const statusMeta = STATUS_META[status] || { label: status, color: "default" };
+            const ai = aiCheckState(product);
+            const images = listingImages(product);
+            const cover = imageSrc(images[0], "thumb");
+            const busy = busyId === id;
 
             return (
-              <TableRow key={id}>
-                <TableCell>{product.name || product.title}</TableCell>
-                <TableCell>{product.category || "General"}</TableCell>
-                <TableCell>{formatCurrency(product.price)}</TableCell>
+              <TableRow
+                key={id}
+                hover
+                onClick={() => onOpen?.(product)}
+                sx={{ cursor: onOpen ? "pointer" : "default", "&:last-child td": { borderBottom: 0 } }}
+              >
                 <TableCell>
-                  <Chip size="small" label={status} color={STATUS_COLORS[status] || "default"} />
-                  {product.reviewNote && status !== "pending" && (
-                    <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5, maxWidth: 280 }}>
-                      Note: {product.reviewNote}
+                  <Stack direction="row" spacing={1.5} alignItems="center" sx={{ minWidth: 220 }}>
+                    <Box sx={{ position: "relative", flexShrink: 0 }}>
+                      <Avatar
+                        variant="rounded"
+                        src={cover || undefined}
+                        alt=""
+                        sx={{ width: 56, height: 56, bgcolor: "action.hover", color: "text.disabled" }}
+                      >
+                        <ImageNotSupportedRounded />
+                      </Avatar>
+                      {images.length > 1 && (
+                        <Chip
+                          label={`${images.length}`}
+                          size="small"
+                          sx={{
+                            position: "absolute",
+                            right: -6,
+                            bottom: -6,
+                            height: 18,
+                            fontSize: 10,
+                            fontWeight: 700,
+                            bgcolor: "background.paper",
+                            border: "1px solid",
+                            borderColor: "divider"
+                          }}
+                        />
+                      )}
+                    </Box>
+
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography fontWeight={700} noWrap sx={{ maxWidth: 260 }}>
+                        {productTitle(product)}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ textTransform: "capitalize" }}>
+                        {[product.category, product.subCategory, product.condition].filter(Boolean).join(" · ") || "Uncategorised"}
+                      </Typography>
+                    </Box>
+                  </Stack>
+                </TableCell>
+
+                <TableCell sx={{ display: { xs: "none", md: "table-cell" } }}>
+                  <Typography variant="body2" noWrap sx={{ maxWidth: 180 }}>
+                    {product.sellerName || "—"}
+                  </Typography>
+                  {product.location && (
+                    <Typography variant="caption" color="text.secondary">
+                      {product.location}
                     </Typography>
                   )}
+                </TableCell>
 
-                  {product.reviewedBy === "ai" && status !== "pending" && (
-                    <Tooltip title="Approved by the automatic policy check, with no admin involved">
+                <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                  <Typography variant="body2" fontWeight={700}>
+                    {formatCurrency(product.price)}
+                  </Typography>
+                  {Number(product.markedPrice) > Number(product.price) && (
+                    <Typography variant="caption" color="text.secondary" sx={{ textDecoration: "line-through" }}>
+                      {formatCurrency(product.markedPrice)}
+                    </Typography>
+                  )}
+                </TableCell>
+
+                <TableCell sx={{ display: { xs: "none", lg: "table-cell" }, whiteSpace: "nowrap" }}>
+                  <Typography variant="body2" color="text.secondary">
+                    {formatDate(product.resubmittedAt || product.createdAt)}
+                  </Typography>
+                  {product.resubmittedAt && (
+                    <Typography variant="caption" color="text.disabled">
+                      Edited and resubmitted
+                    </Typography>
+                  )}
+                </TableCell>
+
+                <TableCell>
+                  <Stack spacing={0.5} alignItems="flex-start">
+                    <Chip size="small" label={statusMeta.label} color={statusMeta.color} sx={{ fontWeight: 600 }} />
+                    {ai.key !== "none" && (
                       <Chip
                         size="small"
                         variant="outlined"
-                        color="success"
+                        color={ai.color}
                         icon={<AutoAwesomeRounded />}
-                        label="auto"
-                        sx={{ mt: 0.5, height: 20, fontSize: 10 }}
+                        label={ai.label}
+                        sx={{ height: 22, fontSize: 11 }}
                       />
-                    </Tooltip>
-                  )}
-
-                  <PolicyReview review={product.policyReview} />
-                </TableCell>
-                {onModerate && (
-                  <TableCell>
-                    {status === "pending" ? (
-                      <Stack direction="row" spacing={1}>
-                        <Button
-                          size="small"
-                          variant="contained"
-                          color="success"
-                          startIcon={<CheckRounded />}
-                          disabled={busyId === id}
-                          onClick={() => onModerate(id, "approved")}
-                        >
-                          Approve
-                        </Button>
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          color="error"
-                          startIcon={<CloseRounded />}
-                          disabled={busyId === id}
-                          onClick={() => onModerate(id, "rejected")}
-                        >
-                          Reject
-                        </Button>
-                      </Stack>
-                    ) : (
-                      <Typography variant="body2" color="text.secondary">
-                        —
-                      </Typography>
                     )}
-                  </TableCell>
-                )}
+                  </Stack>
+                </TableCell>
+
+                <TableCell align="right" onClick={(event) => event.stopPropagation()}>
+                  <Stack direction="row" spacing={0.5} justifyContent="flex-end" alignItems="center">
+                    {status === "pending" && onModerate && (
+                      <>
+                        <Tooltip title="Approve">
+                          <span>
+                            <IconButton
+                              size="small"
+                              color="success"
+                              disabled={busy}
+                              onClick={() => onModerate(id, "approved")}
+                              aria-label="Approve"
+                            >
+                              <CheckRounded />
+                            </IconButton>
+                          </span>
+                        </Tooltip>
+                        <Tooltip title="Reject">
+                          <span>
+                            <IconButton
+                              size="small"
+                              color="error"
+                              disabled={busy}
+                              onClick={() => onModerate(id, "rejected")}
+                              aria-label="Reject"
+                            >
+                              <CloseRounded />
+                            </IconButton>
+                          </span>
+                        </Tooltip>
+                      </>
+                    )}
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      startIcon={<VisibilityRounded />}
+                      onClick={() => onOpen?.(product)}
+                      sx={{ whiteSpace: "nowrap" }}
+                    >
+                      Review
+                    </Button>
+                  </Stack>
+                </TableCell>
               </TableRow>
             );
           })}
