@@ -25,7 +25,6 @@ import {
   AccountBalanceWalletRounded,
   AddRounded,
   AnalyticsRounded,
-  BadgeRounded,
   ChatRounded,
   DashboardRounded,
   Inventory2Rounded,
@@ -37,7 +36,6 @@ import {
   SettingsRounded,
   ShoppingBagRounded,
   StorefrontRounded,
-  SwapHorizRounded,
   CloseRounded,
   FlashOnRounded,
 } from "@mui/icons-material";
@@ -46,8 +44,8 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Outlet } from "react-router-dom";
 
 import { useAuth } from "../hooks/useAuth";
-import { useEmployee } from "../hooks/useEmployee";
 import { useUnreadNotifications } from "../hooks/useUnreadNotifications";
+import AccountSwitcher from "../components/common/AccountSwitcher";
 
 const sellerLinks = [
   {
@@ -146,7 +144,6 @@ export default function SellerLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { logout } = useAuth();
-  const { isEmployee } = useEmployee();
   // Seller updates only — never this person's buyer notifications.
   const { count: unreadNotifications } = useUnreadNotifications("SELLER");
 
@@ -165,20 +162,10 @@ export default function SellerLayout() {
     setOpen(false);
   };
 
-  const handleSwitchToBuyer = () => {
-    setOpen(false);
-    navigate("/");
-  };
-
   const handleLogout = async () => {
     setOpen(false);
     await logout();
     navigate("/");
-  };
-
-  const handleGoToEmployeeDashboard = () => {
-    setOpen(false);
-    navigate("/employee/dashboard");
   };
 
   return (
@@ -434,41 +421,7 @@ export default function SellerLayout() {
 
           <Divider sx={{ my: 2 }} />
 
-          {/* Switch to buyer */}
-          <Button
-            fullWidth
-            variant="outlined"
-            startIcon={<SwapHorizRounded />}
-            onClick={handleSwitchToBuyer}
-            sx={{
-              justifyContent: "flex-start",
-              py: 1.2,
-              px: 1.5,
-              fontWeight: 700,
-              borderRadius: 2,
-            }}
-          >
-            Switch to Buyer
-          </Button>
-
-          {isEmployee && (
-            <Button
-              fullWidth
-              variant="outlined"
-              startIcon={<BadgeRounded />}
-              onClick={handleGoToEmployeeDashboard}
-              sx={{
-                justifyContent: "flex-start",
-                py: 1.2,
-                px: 1.5,
-                mt: 0.5,
-                fontWeight: 700,
-                borderRadius: 2,
-              }}
-            >
-              Employee Dashboard
-            </Button>
-          )}
+          <AccountSwitcher variant="list" />
 
           <Button
             fullWidth
@@ -629,36 +582,7 @@ export default function SellerLayout() {
 
           <Divider sx={{ my: 2 }} />
 
-          <Button
-            fullWidth
-            variant="outlined"
-            startIcon={<SwapHorizRounded />}
-            onClick={handleSwitchToBuyer}
-            sx={{
-              justifyContent: "flex-start",
-              py: 1.2,
-              fontWeight: 700,
-            }}
-          >
-            Switch to Buyer
-          </Button>
-
-          {isEmployee && (
-            <Button
-              fullWidth
-              variant="outlined"
-              startIcon={<BadgeRounded />}
-              onClick={handleGoToEmployeeDashboard}
-              sx={{
-                justifyContent: "flex-start",
-                py: 1.2,
-                mt: 0.5,
-                fontWeight: 700,
-              }}
-            >
-              Employee Dashboard
-            </Button>
-          )}
+          <AccountSwitcher variant="list" onDone={() => setOpen(false)} />
 
           <Button
             fullWidth

@@ -3,6 +3,7 @@ import { Outlet } from "react-router-dom";
 import { Box } from "@mui/material";
 import Header from "./components/Header";
 import Sidebar from "./components/Sidebar";
+import AccountSwitcher from "../components/common/AccountSwitcher";
 
 const adminLinks = [
   { label: "Dashboard", to: "/admin/dashboard" },
@@ -23,7 +24,12 @@ export default function AdminLayout() {
   return (
     <Box className="app-shell">
       <Header onMenu={() => setOpen(true)} />
-      <Sidebar open={open} onClose={() => setOpen(false)} links={adminLinks} />
+      <Sidebar
+        open={open}
+        onClose={() => setOpen(false)}
+        links={adminLinks}
+        footer={<AccountSwitcher variant="list" onDone={() => setOpen(false)} />}
+      />
       <Box
         component="main"
         sx={{ ml: { md: "260px" }, p: { xs: 2, md: 3 }, maxWidth: 1280 }}

@@ -9,7 +9,7 @@ import {
 } from "@mui/material";
 import { NavLink } from "react-router-dom";
 
-export default function Sidebar({ open, onClose, links = [], permanent = true }) {
+export default function Sidebar({ open, onClose, links = [], permanent = true, footer = null }) {
   const drawer = (
     <Box sx={{ width: 260 }}>
       <Toolbar />
@@ -31,6 +31,12 @@ export default function Sidebar({ open, onClose, links = [], permanent = true })
           </ListItemButton>
         ))}
       </List>
+      {footer ? (
+        <>
+          <Divider />
+          <Box sx={{ p: 1 }}>{footer}</Box>
+        </>
+      ) : null}
     </Box>
   );
 

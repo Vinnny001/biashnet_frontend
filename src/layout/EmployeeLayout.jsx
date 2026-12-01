@@ -36,7 +36,6 @@ import {
   NotificationsNoneRounded,
   PaidRounded,
   ReceiptLongRounded,
-  SwapHorizRounded,
   TrendingUpRounded,
   WorkRounded,
 } from "@mui/icons-material";
@@ -46,6 +45,7 @@ import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { useEmployee } from "../hooks/useEmployee";
 import { ROLE_LABELS } from "../utils/employeeRoles";
+import AccountSwitcher from "../components/common/AccountSwitcher";
 
 const NAV_ITEMS = [
   { label: "Dashboard", to: "/employee/dashboard", icon: DashboardRounded },
@@ -92,11 +92,6 @@ export default function EmployeeLayout() {
   const handleNavigate = (to) => {
     navigate(to);
     setOpen(false);
-  };
-
-  const handleSwitchBack = () => {
-    setOpen(false);
-    navigate("/");
   };
 
   const handleLogout = async () => {
@@ -264,15 +259,7 @@ export default function EmployeeLayout() {
 
           <Divider sx={{ my: 2 }} />
 
-          <Button
-            fullWidth
-            variant="outlined"
-            startIcon={<SwapHorizRounded />}
-            onClick={handleSwitchBack}
-            sx={{ justifyContent: "flex-start", py: 1.2, px: 1.5, fontWeight: 700, borderRadius: 2 }}
-          >
-            Back to Marketplace
-          </Button>
+          <AccountSwitcher variant="list" />
 
           <Button
             fullWidth
@@ -331,15 +318,7 @@ export default function EmployeeLayout() {
 
           <Divider sx={{ my: 2 }} />
 
-          <Button
-            fullWidth
-            variant="outlined"
-            startIcon={<SwapHorizRounded />}
-            onClick={handleSwitchBack}
-            sx={{ justifyContent: "flex-start", py: 1.2, fontWeight: 700 }}
-          >
-            Back to Marketplace
-          </Button>
+          <AccountSwitcher variant="list" onDone={() => setOpen(false)} />
 
           <Button
             fullWidth

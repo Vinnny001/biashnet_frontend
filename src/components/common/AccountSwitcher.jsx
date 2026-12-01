@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { Divider, ListItemIcon, MenuItem, Typography } from "@mui/material";
+import {
+  Divider,
+  List,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  MenuItem,
+  Typography
+} from "@mui/material";
 import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
 import LockIcon from "@mui/icons-material/Lock";
 import CheckIcon from "@mui/icons-material/Check";
@@ -17,8 +25,11 @@ import {
 | Account Switcher
 |--------------------------------------------------------------------------
 |
-| Renders as menu items so it can be dropped straight into the existing
-| profile <Menu> in each layout.
+| The one place every layout gets its "switch account" options from, so
+| buyer, seller, work, investor and admin all behave the same way.
+|
+| variant="menu" (default) renders menu items for a profile <Menu>;
+| variant="list" renders list buttons for a sidebar or drawer.
 |
 | Buyer <-> seller switch instantly (no re-auth needed — those skip OTP at
 | login anyway). Admin / Investor / Work accounts are OTP-protected, so
@@ -28,7 +39,7 @@ import {
 |--------------------------------------------------------------------------
 */
 
-export default function AccountSwitcher({ onDone }) {
+export default function AccountSwitcher({ onDone, variant = "menu" }) {
   const { user, switchAccount } = useAuth();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -63,46 +74,75 @@ export default function AccountSwitcher({ onDone }) {
     }
   }
 
+  const isList = variant === "list";
+
+  const items = accountTypes.map((type) => {
+    const isCurrent = type === current;
+    const locked = !isCurrent && requiresReLogin(type);
+
+    const icon = (
+      <ListItemIcon sx={isList ? { minWidth: 40 } : undefined}>
+        {isCurrent ? (
+          <CheckIcon fontSize="small" color="primary" />
+        ) : locked ? (
+          <LockIcon fontSize="small" />
+        ) : (
+          <SwapHorizIcon fontSize="small" />
+        )}
+      </ListItemIcon>
+    );
+
+    const lockHint = locked && (
+      <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
+        sign in
+      </Typography>
+    );
+
+    if (isList) {
+      return (
+        <ListItemButton
+          key={type}
+          selected={isCurrent}
+          disabled={busy}
+          onClick={() => handleSelect(type)}
+          sx={{ borderRadius: 2, mb: 0.5, minHeight: 42 }}
+        >
+          {icon}
+          <ListItemText
+            primary={ACCOUNT_TYPE_LABELS[type] || type}
+            primaryTypographyProps={{ fontWeight: isCurrent ? 800 : 600, fontSize: 14 }}
+          />
+          {lockHint}
+        </ListItemButton>
+      );
+    }
+
+    return (
+      <MenuItem
+        key={type}
+        selected={isCurrent}
+        disabled={busy}
+        onClick={() => handleSelect(type)}
+      >
+        {icon}
+        {ACCOUNT_TYPE_LABELS[type] || type}
+        {lockHint}
+      </MenuItem>
+    );
+  });
+
   return (
     <>
-      <Divider />
+      {!isList && <Divider />}
       <Typography
-        variant="caption"
+        variant={isList ? "overline" : "caption"}
         color="text.secondary"
-        sx={{ px: 2, py: 0.5, display: "block", fontWeight: 700 }}
+        sx={{ px: isList ? 1.5 : 2, py: isList ? 0 : 0.5, display: "block", fontWeight: isList ? 800 : 700 }}
       >
         Switch account
       </Typography>
 
-      {accountTypes.map((type) => {
-        const isCurrent = type === current;
-        const locked = !isCurrent && requiresReLogin(type);
-
-        return (
-          <MenuItem
-            key={type}
-            selected={isCurrent}
-            disabled={busy}
-            onClick={() => handleSelect(type)}
-          >
-            <ListItemIcon>
-              {isCurrent ? (
-                <CheckIcon fontSize="small" color="primary" />
-              ) : locked ? (
-                <LockIcon fontSize="small" />
-              ) : (
-                <SwapHorizIcon fontSize="small" />
-              )}
-            </ListItemIcon>
-            {ACCOUNT_TYPE_LABELS[type] || type}
-            {locked && (
-              <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
-                sign in
-              </Typography>
-            )}
-          </MenuItem>
-        );
-      })}
+      {isList ? <List sx={{ mt: 0.5 }}>{items}</List> : items}
 
       {error && (
         <Typography variant="caption" color="error" sx={{ px: 2, py: 0.5, display: "block" }}>
