@@ -57,6 +57,9 @@ export default function LoginForm({ step, accountTypes = [], defaultAccountType 
     <Stack component="form" spacing={1} onSubmit={(e) => { e.preventDefault(); onVerifyOtp?.(code); }}>
       <Typography color="text.secondary" variant="body2">
         Enter the 6-digit code we sent to <strong>{email}</strong>
+        {accountType ? (
+          <> to sign in to your <strong>{ACCOUNT_TYPE_LABELS[accountType] || accountType}</strong>{accountType === "employee" ? "" : " account"}</>
+        ) : null}
       </Typography>
       <Input
         label="Verification code"
