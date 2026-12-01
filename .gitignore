@@ -42,3 +42,5 @@ src/services/cloudinary.service.js
 # Never committed - GitHub secret scanning flags the API key inside it.
 android/app/google-services.json
 google-services.json
+# Claude Code local settings
+.claude/
