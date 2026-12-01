@@ -7,7 +7,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { getErrorMessage } from "../../utils/errors";
 import { API_BASE_URL, STORAGE_KEYS } from "../../utils/constants";
 import { storage } from "../../utils/storage";
-import { ROLE_LABELS } from "../../utils/employeeRoles";
+import { ROLE_LABELS, grantedEmployeeRoles } from "../../utils/employeeRoles";
 
 
 import { NOTIFICATIONS_PATH, ROLE_HOME } from "../../utils/roleRoutes";
@@ -77,9 +77,7 @@ export default function Login() {
     const nextUser = session?.user;
 
     if (nextUser?.role === "employee") {
-      const roles = Object.entries(nextUser.employeeRoles || {})
-        .filter(([, granted]) => granted === true)
-        .map(([role]) => role);
+      const roles = grantedEmployeeRoles(nextUser.employeeRoles);
 
       if (roles.length > 1) {
         setEmployeeRoleChoices(roles);

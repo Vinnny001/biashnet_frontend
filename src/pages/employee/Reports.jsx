@@ -44,10 +44,9 @@ const STATUS_COLORS = {
 
 export default function Reports() {
   const { employeeRoles, hasRole } = useEmployee();
-  const isManager = hasRole("hr", "ceo", "admin");
+  const isManager = hasRole("hr", "ceo");
 
   const allowedTypes = useMemo(() => {
-    if (employeeRoles.admin) return Object.values(REPORT_TYPES_BY_ROLE).flat();
     return Object.entries(REPORT_TYPES_BY_ROLE)
       .filter(([role]) => employeeRoles[role])
       .flatMap(([, types]) => types);

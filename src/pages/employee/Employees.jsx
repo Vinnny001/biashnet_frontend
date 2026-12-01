@@ -23,8 +23,9 @@ import {
 import { employeeService } from "../../services/employee.service";
 import { positionService } from "../../services/position.service";
 import { getErrorMessage } from "../../utils/errors";
+import { EMPLOYEE_ROLE_KEYS } from "../../utils/employeeRoles";
 
-const ROLE_KEYS = ["ceo", "hr", "accountant", "techlead", "marketing", "admin"];
+const ROLE_KEYS = EMPLOYEE_ROLE_KEYS;
 
 const EMPLOYMENT_STATUSES = ["active", "suspended", "terminated"];
 

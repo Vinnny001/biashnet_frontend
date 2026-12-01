@@ -89,19 +89,6 @@ const ROLE_DASHBOARDS = {
       { to: "/employee/reports", label: "Delivery discrepancy report" },
     ],
   },
-  admin: {
-    headline: "Administration",
-    blurb: "Full access across every Biashnet work area.",
-    links: [
-      { to: "/employee/approvals", label: "Pending approvals" },
-      { to: "/employee/employees", label: "Employees" },
-      { to: "/employee/positions", label: "Positions" },
-      { to: "/employee/expenses", label: "Expenses" },
-      { to: "/employee/payroll", label: "Payroll" },
-      { to: "/employee/logistics", label: "Logistics" },
-      { to: "/employee/reports", label: "Reports" },
-    ],
-  },
 };
 
 function StatCard({ icon: Icon, label, value }) {

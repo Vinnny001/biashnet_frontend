@@ -99,7 +99,7 @@ export default function Expenses() {
           Expenses
         </Typography>
         <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-          Small expenses post immediately; larger ones require Admin/CEO approval.
+          Small expenses post immediately; larger ones require CEO approval.
         </Typography>
       </Box>
 

@@ -109,7 +109,7 @@ export default function AppRoutes() {
         PUBLIC MARKETPLACE
         Open to visitors, so the layout follows the visitor: signed out
         they get the public layout the landing page uses, signed in they
-        get buyer chrome. See routes/MarketplaceLayout.jsx — without it a
+        get buyer chrome. See routes/MarketplaceLayout.jsx â€” without it a
         visitor browsing products was shown a buyer's notifications bell.
 
         ROOT: logged out -> Landing. Logged in -> whichever home matches
@@ -153,7 +153,7 @@ export default function AppRoutes() {
             Every account type has its own notifications route, and each
             passes its audience so the screen lists only that account's
             notifications. Paths must match NOTIFICATIONS_PATH in
-            utils/roleRoutes.js — tapped pushes navigate by that map.
+            utils/roleRoutes.js â€” tapped pushes navigate by that map.
           */}
           <Route path="notifications" element={withSuspense(Notifications, { audience: "SELLER" })} />
           <Route path="analytics" element={withSuspense(SellerAnalytics)} />
@@ -172,7 +172,7 @@ export default function AppRoutes() {
           <Route
             path="employees"
             element={
-              <EmployeeRoute allow={["hr", "admin", "ceo"]}>
+              <EmployeeRoute allow={["hr", "ceo"]}>
                 {withSuspense(EmployeeEmployees)}
               </EmployeeRoute>
             }
@@ -180,7 +180,7 @@ export default function AppRoutes() {
           <Route
             path="positions"
             element={
-              <EmployeeRoute allow={["hr", "admin"]}>
+              <EmployeeRoute allow={["hr"]}>
                 {withSuspense(EmployeePositions)}
               </EmployeeRoute>
             }
@@ -188,7 +188,7 @@ export default function AppRoutes() {
           <Route
             path="expenses"
             element={
-              <EmployeeRoute allow={["accountant", "admin"]}>
+              <EmployeeRoute allow={["accountant"]}>
                 {withSuspense(EmployeeExpenses)}
               </EmployeeRoute>
             }
@@ -196,7 +196,7 @@ export default function AppRoutes() {
           <Route
             path="payroll"
             element={
-              <EmployeeRoute allow={["accountant", "admin"]}>
+              <EmployeeRoute allow={["accountant"]}>
                 {withSuspense(EmployeePayroll)}
               </EmployeeRoute>
             }
@@ -204,7 +204,7 @@ export default function AppRoutes() {
           <Route
             path="approvals"
             element={
-              <EmployeeRoute allow={["admin", "ceo"]}>
+              <EmployeeRoute allow={["ceo"]}>
                 {withSuspense(EmployeeApprovals)}
               </EmployeeRoute>
             }
@@ -212,7 +212,7 @@ export default function AppRoutes() {
           <Route
             path="logistics"
             element={
-              <EmployeeRoute allow={["logistics", "admin"]}>
+              <EmployeeRoute allow={["logistics"]}>
                 {withSuspense(EmployeeLogistics)}
               </EmployeeRoute>
             }
@@ -221,7 +221,7 @@ export default function AppRoutes() {
           <Route
             path="loans"
             element={
-              <EmployeeRoute allow={["accountant", "admin"]}>
+              <EmployeeRoute allow={["accountant"]}>
                 {withSuspense(EmployeeLoans)}
               </EmployeeRoute>
             }

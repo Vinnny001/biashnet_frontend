@@ -50,15 +50,15 @@ import AccountSwitcher from "../components/common/AccountSwitcher";
 const NAV_ITEMS = [
   { label: "Dashboard", to: "/employee/dashboard", icon: DashboardRounded },
   { label: "Notifications", to: "/employee/notifications", icon: NotificationsNoneRounded },
-  { label: "Employees", to: "/employee/employees", icon: GroupsRounded, roles: ["hr", "admin", "ceo"] },
-  { label: "Positions", to: "/employee/positions", icon: WorkRounded, roles: ["hr", "admin"] },
-  { label: "Expenses", to: "/employee/expenses", icon: ReceiptLongRounded, roles: ["accountant", "admin"] },
-  { label: "Payroll", to: "/employee/payroll", icon: PaidRounded, roles: ["accountant", "admin"] },
-  { label: "Approvals", to: "/employee/approvals", icon: FactCheckRounded, roles: ["admin", "ceo"] },
+  { label: "Employees", to: "/employee/employees", icon: GroupsRounded, roles: ["hr", "ceo"] },
+  { label: "Positions", to: "/employee/positions", icon: WorkRounded, roles: ["hr"] },
+  { label: "Expenses", to: "/employee/expenses", icon: ReceiptLongRounded, roles: ["accountant"] },
+  { label: "Payroll", to: "/employee/payroll", icon: PaidRounded, roles: ["accountant"] },
+  { label: "Approvals", to: "/employee/approvals", icon: FactCheckRounded, roles: ["ceo"] },
   { label: "Reports", to: "/employee/reports", icon: DescriptionRounded },
-  { label: "Logistics", to: "/employee/logistics", icon: LocalShippingRounded, roles: ["logistics", "admin"] },
+  { label: "Logistics", to: "/employee/logistics", icon: LocalShippingRounded, roles: ["logistics"] },
   { label: "Investors", to: "/employee/investors", icon: TrendingUpRounded },
-  { label: "Loans", to: "/employee/loans", icon: HandshakeRounded, roles: ["accountant", "admin"] },
+  { label: "Loans", to: "/employee/loans", icon: HandshakeRounded, roles: ["accountant"] },
   { label: "Wallet", to: "/employee/wallet", icon: AccountBalanceWalletRounded },
 ];
 
@@ -74,15 +74,14 @@ export default function EmployeeLayout() {
 
   /*
    * The nav follows the role they're currently in, not everything they
-   * could ever reach — that's what makes each role a distinct view. Admin
-   * is the exception: it's the catch-all role, so it keeps full nav.
+   * could ever reach — that's what makes each role a distinct view.
    * hasRole() still gates each item, so a stale activeRole can't widen
    * access, and the routes themselves are role-gated regardless.
    */
   const visibleItems = NAV_ITEMS.filter((item) => {
     if (!item.roles) return true;
     if (!hasRole(...item.roles)) return false;
-    if (!activeRole || activeRole === "admin") return true;
+    if (!activeRole) return true;
     return item.roles.includes(activeRole);
   });
 

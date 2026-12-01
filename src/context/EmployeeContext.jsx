@@ -9,6 +9,7 @@ import { employeeService } from "../services/employee.service";
 import { useAuth } from "../hooks/useAuth";
 import { STORAGE_KEYS } from "../utils/constants";
 import { storage } from "../utils/storage";
+import { grantedEmployeeRoles } from "../utils/employeeRoles";
 
 export const EmployeeContext = createContext(null);
 
@@ -55,25 +56,19 @@ export function EmployeeProvider({ children }) {
 
   const employeeRoles = employee?.roles || {};
 
-  const hasRole = useCallback(
-    (...roles) => {
-      if (employeeRoles.admin === true) return true;
-      return roles.some((role) => employeeRoles[role] === true);
-    },
-    [employeeRoles]
-  );
-
   /*
    * Every role this employee actually holds. The role they're currently
    * "wearing" (activeRole) only decides which dashboard/nav they see —
    * authorization is always re-checked server-side against these.
    */
   const availableRoles = useMemo(
-    () =>
-      Object.entries(employeeRoles)
-        .filter(([, granted]) => granted === true)
-        .map(([role]) => role),
+    () => grantedEmployeeRoles(employeeRoles),
     [employeeRoles]
+  );
+
+  const hasRole = useCallback(
+    (...roles) => roles.some((role) => availableRoles.includes(role)),
+    [availableRoles]
   );
 
   const setActiveRole = useCallback((role) => {

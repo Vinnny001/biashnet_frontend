@@ -26,7 +26,7 @@ export default function InvestorLedger() {
   const { user } = useAuth();
   const { hasRole } = useEmployee();
 
-  const canLookupOthers = hasRole("accountant", "admin", "ceo");
+  const canLookupOthers = hasRole("accountant", "ceo");
 
   const [investorId, setInvestorId] = useState(user?.uid || user?.id || "");
   const [wallet, setWallet] = useState(null);
