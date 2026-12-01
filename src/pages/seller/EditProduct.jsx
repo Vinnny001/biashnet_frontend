@@ -53,6 +53,9 @@ export default function EditProduct() {
    */
   const [pendingChanges, setPendingChanges] = useState(null);
 
+  // Bumped after each successful save to start the form afresh.
+  const [formVersion, setFormVersion] = useState(0);
+
   const inReview = String(product?.status || "").toLowerCase() === "pending";
 
   /*
@@ -165,6 +168,7 @@ export default function EditProduct() {
        * the latest server state.
        */
       await fetchProduct();
+      setFormVersion((version) => version + 1);
 
       /*
        * Optional short scroll to top so the seller
@@ -427,7 +431,8 @@ export default function EditProduct() {
           {product.reviewNote
             ? `Reason: ${product.reviewNote} `
             : ""}
-          Fix the photos or text below and save to send it for review again.
+          Change the photos or the listing text below, then resubmit it for
+          review. Changing only the price or stock won't send it back.
         </Alert>
       )}
 
@@ -481,10 +486,18 @@ export default function EditProduct() {
           <ListingPolicyNote editing />
 
           <Box sx={{ mt: 2.5 }}>
+            {/*
+              Keyed by the saved version, so after a save the form starts
+              again from what's now on the server — otherwise it would keep
+              comparing against the old values and stay "changed".
+            */}
             <ProductForm
+              key={formVersion}
               initialValues={product}
               onSubmit={handleSubmit}
               submitting={saving}
+              mode="edit"
+              requireReviewChange={product.status === "rejected"}
             />
           </Box>
         </CardContent>

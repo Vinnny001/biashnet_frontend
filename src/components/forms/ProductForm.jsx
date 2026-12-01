@@ -87,28 +87,99 @@ function FormSection({
   );
 }
 
-export default function ProductForm({
-  initialValues = {},
-  onSubmit,
-}) {
-  const [images, setImages] = useState(
-    initialValues.images || []
-  );
+/*
+ * The fields a buyer reads, plus the photos. Changing any of these sends an
+ * edited listing back for review (REVIEW_FIELDS in the upload server's
+ * productService.js); price and stock don't.
+ */
+const REVIEW_FIELDS = ["name", "description", "category", "subCategory", "condition", "location"];
 
-  const [values, setValues] = useState({
-    name: initialValues.name || "",
+function formValuesFrom(initialValues) {
+  return {
+    name: initialValues.name || initialValues.title || "",
     category: initialValues.category || "electronics",
     subCategory: initialValues.subCategory || "",
     price: initialValues.price || "",
-    oldPrice: initialValues.oldPrice || "",
+    // Saved listings store the previous price as markedPrice.
+    oldPrice: initialValues.oldPrice || initialValues.markedPrice || "",
     description: initialValues.description || "",
     location: initialValues.location || "",
     condition: initialValues.condition || "New",
     stock: initialValues.stock ?? 1,
-  });
+  };
+}
+
+/*
+ * Same idea as the server's imageSignature: compare photos by identity and
+ * order, so re-ordering counts (it changes the cover) and a new file counts.
+ */
+function imageSignature(images) {
+  return JSON.stringify(
+    (images || []).map((image) =>
+      image?.file
+        ? `new:${image.file.name}:${image.file.size}:${image.file.lastModified}`
+        : typeof image === "string"
+          ? image
+          : image?.public_id || image?.original || image?.full || image?.thumb || ""
+    )
+  );
+}
+
+function sameValue(a, b) {
+  return String(a ?? "").trim() === String(b ?? "").trim();
+}
+
+/*
+ * mode="create"  — a new listing; the button publishes.
+ * mode="edit"    — the button stays disabled until something has changed.
+ * requireReviewChange — a rejected listing only goes back for review when
+ *   its photos or text change, so a price-only edit would save and leave it
+ *   rejected. Require one of those instead, and say why.
+ */
+export default function ProductForm({
+  initialValues = {},
+  onSubmit,
+  mode = "create",
+  requireReviewChange = false,
+}) {
+  const editing = mode === "edit";
+
+  const [initialSnapshot] = useState(() => ({
+    values: formValuesFrom(initialValues),
+    images: imageSignature(initialValues.images || []),
+  }));
+
+  const [images, setImages] = useState(
+    initialValues.images || []
+  );
+
+  const [values, setValues] = useState(() => formValuesFrom(initialValues));
 
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState("");
+
+  const photosChanged = imageSignature(images) !== initialSnapshot.images;
+  const reviewFieldChanged =
+    photosChanged || REVIEW_FIELDS.some((field) => !sameValue(values[field], initialSnapshot.values[field]));
+  const anyChange =
+    reviewFieldChanged ||
+    ["price", "oldPrice", "stock"].some((field) => !sameValue(values[field], initialSnapshot.values[field]));
+
+  const blockedReason = !editing
+    ? ""
+    : requireReviewChange && !reviewFieldChanged
+      ? anyChange
+        ? "Price and stock changes alone don't send a rejected listing for review. Fix the photos or the listing text so it can be reviewed again."
+        : "Make the changes the review asked for (photos, name, description, category, subcategory, condition or location), then resubmit."
+      : !anyChange
+        ? "Nothing has changed yet. Edit the listing to save."
+        : "";
+
+  const submitLabel = !editing
+    ? publishing ? "Publishing Product..." : "Publish Product"
+    : requireReviewChange
+      ? publishing ? "Resubmitting..." : "Resubmit for review"
+      : publishing ? "Saving..." : "Save changes";
 
   function update(field) {
     return (event) => {
@@ -122,7 +193,7 @@ export default function ProductForm({
   async function handleSubmit(event) {
     event.preventDefault();
 
-    if (publishing) {
+    if (publishing || blockedReason) {
       return;
     }
 
@@ -441,7 +512,7 @@ export default function ProductForm({
           variant="contained"
           size="large"
           fullWidth
-          disabled={!images.length || publishing}
+          disabled={!images.length || publishing || Boolean(blockedReason)}
           startIcon={
             publishing ? null : <PublishRounded />
           }
@@ -452,12 +523,16 @@ export default function ProductForm({
             fontSize: "1rem",
           }}
         >
-          {publishing
-            ? "Publishing Product..."
-            : "Publish Product"}
+          {submitLabel}
         </Button>
 
-        {!publishing && (
+        {blockedReason && !publishing && (
+          <Alert severity="info" sx={{ mt: 1.5, borderRadius: 2 }}>
+            {blockedReason}
+          </Alert>
+        )}
+
+        {!publishing && !blockedReason && (
           <Stack
             direction="row"
             justifyContent="center"
