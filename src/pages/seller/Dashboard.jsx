@@ -3,29 +3,30 @@ import {
   Alert,
   Box,
   Button,
-  Card,
-  CardContent,
   Chip,
   Divider,
   Grid,
-  LinearProgress,
+  IconButton,
+  Paper,
   Stack,
+  Tooltip,
   Typography,
 } from "@mui/material";
 
 import {
+  AccessTimeRounded,
+  AccountBalanceWalletRounded,
   AddRounded,
   ArrowForwardRounded,
-  Inventory2Rounded,
-  ShoppingBagRounded,
-  PaymentsRounded,
-  AccountBalanceWalletRounded,
-  TrendingUpRounded,
-  WarningAmberRounded,
-  LocalShippingRounded,
   CheckCircleRounded,
-  AccessTimeRounded,
+  ErrorRounded,
+  Inventory2Rounded,
+  LocalShippingRounded,
+  PaymentsRounded,
+  PersonRounded,
   RefreshRounded,
+  ShoppingBagRounded,
+  WarningAmberRounded,
 } from "@mui/icons-material";
 
 import { Link } from "react-router-dom";
@@ -34,14 +35,35 @@ import Loading from "../../components/common/Loading";
 
 import { sellerService } from "../../services/seller.service";
 import { getErrorMessage } from "../../utils/errors";
-import { toDate } from "../../utils/formatters";
+import { formatDate, toDate } from "../../utils/formatters";
+
+/*
+|--------------------------------------------------------------------------
+| Seller dashboard
+|--------------------------------------------------------------------------
+|
+| One screen, little scrolling: four numbers, the things that need doing
+| (only those that do), recent orders and this week's sales. Everything
+| else has its own page in the menu.
+|
+| Layout note: this uses MUI 7's Grid `size` prop. The old `item xs sm`
+| props are ignored by MUI 7, which is what made every section of the
+| previous version stack into one long column.
+|
+*/
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const PROFILE_FIELDS = ["name", "phone", "email", "bio", "location", "photoURL"];
 
+const RECENT_ORDER_LIMIT = 5;
+
 function formatCurrency(value) {
   return `KES ${Number(value || 0).toLocaleString()}`;
+}
+
+function plural(count, word) {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
 /*
@@ -64,11 +86,19 @@ function orderLabel(order) {
   return "Paid";
 }
 
+const ORDER_CHIP = {
+  "Awaiting payment": { color: "warning", icon: AccessTimeRounded },
+  Paid: { color: "info", icon: PaymentsRounded },
+  "Paid out": { color: "success", icon: AccountBalanceWalletRounded },
+  Completed: { color: "success", icon: CheckCircleRounded },
+  Cancelled: { color: "default", icon: WarningAmberRounded },
+};
+
 /*
- * Sales for the last seven days, built from the orders the API actually
- * returned. Only money the seller is entitled to counts (sellerNet, after
- * commission) and only once the buyer has paid — an unpaid order is not a
- * sale. There is no per-day sales endpoint, so this is derived client-side.
+ * Sales for the last seven days, built from the orders the API returned.
+ * Only money the seller is entitled to counts (sellerNet, after
+ * commission) and only once the buyer has paid. There is no per-day sales
+ * endpoint, so this is derived client-side.
  */
 function buildWeeklySales(orders) {
   const today = new Date();
@@ -79,12 +109,7 @@ function buildWeeklySales(orders) {
   for (let offset = 6; offset >= 0; offset -= 1) {
     const day = new Date(today);
     day.setDate(today.getDate() - offset);
-
-    days.push({
-      label: DAY_LABELS[day.getDay()],
-      time: day.getTime(),
-      value: 0,
-    });
+    days.push({ label: DAY_LABELS[day.getDay()], time: day.getTime(), value: 0 });
   }
 
   const windowStart = days[0].time;
@@ -105,154 +130,76 @@ function buildWeeklySales(orders) {
   return days;
 }
 
-function StatCard({ label, value, change, icon: Icon }) {
+function Tile({ icon: Icon, label, value, caption, action }) {
   return (
-    <Card
-      sx={{
-        height: "100%",
-        borderRadius: 3,
-        border: "1px solid",
-        borderColor: "divider",
-        boxShadow: "none",
-      }}
-    >
-      <CardContent sx={{ p: 2.5 }}>
-        <Stack
-          direction="row"
-          justifyContent="space-between"
-          alignItems="flex-start"
-          spacing={2}
-        >
-          <Box>
-            <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{ mb: 1 }}
-            >
-              {label}
-            </Typography>
-
-            <Typography
-              variant="h5"
-              fontWeight={800}
-              sx={{ wordBreak: "break-word" }}
-            >
-              {value}
-            </Typography>
-
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              sx={{ display: "block", mt: 0.75 }}
-            >
-              {change}
-            </Typography>
-          </Box>
-
-          <Box
-            sx={{
-              width: 44,
-              height: 44,
-              borderRadius: 2,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              bgcolor: "primary.main",
-              color: "primary.contrastText",
-              flexShrink: 0,
-            }}
-          >
-            <Icon />
-          </Box>
-        </Stack>
-      </CardContent>
-    </Card>
+    <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 3, height: "100%" }}>
+      <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.75 }}>
+        <Icon sx={{ fontSize: 18, color: "primary.main" }} />
+        <Typography variant="caption" color="text.secondary" fontWeight={700} noWrap>
+          {label}
+        </Typography>
+      </Stack>
+      <Typography fontWeight={900} sx={{ fontSize: { xs: "1.15rem", sm: "1.45rem" }, lineHeight: 1.2, wordBreak: "break-word" }}>
+        {value}
+      </Typography>
+      <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.25, lineHeight: 1.3 }}>
+        {caption}
+      </Typography>
+      {action}
+    </Paper>
   );
 }
 
 /*
- * What a listing's state really is for buyers. `isActive` is only the
- * seller's own on/off switch; a listing is live only when it has also been
- * approved. Labelling by the switch alone showed "Active" on listings that
- * were still being reviewed, or had been rejected.
+ * One thing that needs doing. Tone comes with an icon and words, never
+ * colour alone.
  */
-function listingState(product) {
-  const status = String(product.status || "pending").toLowerCase();
+function TodoRow({ tone, title, detail, to }) {
+  const Icon = tone === "error" ? ErrorRounded : tone === "warning" ? WarningAmberRounded : AccessTimeRounded;
 
-  if (status === "pending") return { label: "Under review", color: "warning" };
-  if (status === "rejected") return { label: "Rejected", color: "error" };
-  // Same rule buyers are shown by: approved AND switched on.
-  if (status === "approved" || status === "active") {
-    return product.isActive === true
-      ? { label: "Live", color: "success" }
-      : { label: "Switched off", color: "default" };
-  }
-
-  return { label: "Not live", color: "default" };
-}
-
-function SectionHeader({ title, action, to }) {
   return (
     <Stack
       direction="row"
+      spacing={1.5}
       alignItems="center"
-      justifyContent="space-between"
-      spacing={2}
-      sx={{ mb: 2 }}
+      component={Link}
+      to={to}
+      sx={{
+        py: 1.25,
+        px: 1,
+        mx: -1,
+        borderRadius: 2,
+        color: "inherit",
+        textDecoration: "none",
+        "&:hover": { bgcolor: "action.hover" },
+      }}
     >
-      <Typography variant="h6" fontWeight={800}>
-        {title}
-      </Typography>
-
-      {action && (
-        <Button
-          component={to ? Link : "button"}
-          to={to}
-          size="small"
-          endIcon={<ArrowForwardRounded />}
-          sx={{ fontWeight: 700 }}
-        >
-          {action}
-        </Button>
-      )}
+      <Icon fontSize="small" color={tone} />
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography variant="body2" fontWeight={700}>
+          {title}
+        </Typography>
+        {detail && (
+          <Typography variant="caption" color="text.secondary">
+            {detail}
+          </Typography>
+        )}
+      </Box>
+      <ArrowForwardRounded fontSize="small" sx={{ color: "text.disabled" }} />
     </Stack>
   );
 }
 
-function StatusChip({ status }) {
-  const config = {
-    "Awaiting payment": {
-      color: "warning",
-      icon: <AccessTimeRounded sx={{ fontSize: 15 }} />,
-    },
-    Paid: {
-      color: "info",
-      icon: <PaymentsRounded sx={{ fontSize: 15 }} />,
-    },
-    "Paid out": {
-      color: "success",
-      icon: <AccountBalanceWalletRounded sx={{ fontSize: 15 }} />,
-    },
-    Completed: {
-      color: "success",
-      icon: <CheckCircleRounded sx={{ fontSize: 15 }} />,
-    },
-    Cancelled: {
-      color: "default",
-      icon: <WarningAmberRounded sx={{ fontSize: 15 }} />,
-    },
-  };
-
-  const item = config[status] || config["Awaiting payment"];
-
+function CardHeader({ title, action, to }) {
   return (
-    <Chip
-      size="small"
-      color={item.color}
-      icon={item.icon}
-      label={status}
-      variant="outlined"
-    />
+    <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
+      <Typography fontWeight={800}>{title}</Typography>
+      {action && (
+        <Button component={Link} to={to} size="small" endIcon={<ArrowForwardRounded />} sx={{ fontWeight: 700 }}>
+          {action}
+        </Button>
+      )}
+    </Stack>
   );
 }
 
@@ -268,26 +215,18 @@ export default function Dashboard() {
       setError("");
 
       /*
-       * The wallet is a separate call and a separate concern — if it
-       * fails the rest of the dashboard is still worth showing, so it
-       * is settled independently rather than failing the whole page.
+       * The wallet is a separate call — if it fails the rest of the
+       * dashboard is still worth showing.
        */
       const [dashboardResult, walletResult] = await Promise.allSettled([
         sellerService.dashboard(),
         sellerService.wallet(),
       ]);
 
-      if (dashboardResult.status === "rejected") {
-        throw dashboardResult.reason;
-      }
+      if (dashboardResult.status === "rejected") throw dashboardResult.reason;
 
       setDashboard(dashboardResult.value || null);
-
-      setWallet(
-        walletResult.status === "fulfilled"
-          ? walletResult.value?.wallet || null
-          : null
-      );
+      setWallet(walletResult.status === "fulfilled" ? walletResult.value?.wallet || null : null);
     } catch (err) {
       console.error("Failed to load seller dashboard:", err);
       setError(getErrorMessage(err, "Could not load your dashboard."));
@@ -308,121 +247,113 @@ export default function Dashboard() {
     [dashboard]
   );
 
-  const recentProducts = useMemo(
-    () =>
-      Array.isArray(dashboard?.recentProducts)
-        ? dashboard.recentProducts.slice(0, 6)
-        : [],
-    [dashboard]
-  );
+  const salesData = useMemo(() => buildWeeklySales(recentOrders), [recentOrders]);
+  const weekTotal = salesData.reduce((total, day) => total + day.value, 0);
+  const maxSale = Math.max(...salesData.map((item) => item.value), 1);
 
-  const salesData = useMemo(
-    () => buildWeeklySales(recentOrders),
-    [recentOrders]
-  );
-
-  const weekTotal = useMemo(
-    () => salesData.reduce((total, day) => total + day.value, 0),
-    [salesData]
-  );
-
-  const maxSale = useMemo(
-    () => Math.max(...salesData.map((item) => item.value), 1),
-    [salesData]
-  );
-
-  /*
-   * Completion is measured against the shop fields a buyer actually
-   * sees on a listing, so the number means something rather than
-   * being decorative.
-   */
   const profileCompletion = useMemo(() => {
     if (!shop) return 0;
-
-    const filled = PROFILE_FIELDS.filter(
-      (field) => String(shop[field] || "").trim().length > 0
-    ).length;
-
+    const filled = PROFILE_FIELDS.filter((field) => String(shop[field] || "").trim().length > 0).length;
     return Math.round((filled / PROFILE_FIELDS.length) * 100);
   }, [shop]);
 
-  const stats = [
-    {
-      label: "Active Listings",
-      value: String(statistics.activeProducts ?? 0),
-      change: `${statistics.totalProducts ?? 0} total · ${
-        statistics.totalStock ?? 0
-      } in stock`,
-      icon: Inventory2Rounded,
-    },
-    {
-      label: "Total Orders",
-      value: String(statistics.totalOrders ?? 0),
-      change: `${statistics.paidOrders ?? 0} paid · ${
-        statistics.completedOrders ?? 0
-      } completed`,
-      icon: ShoppingBagRounded,
-    },
-    {
-      label: "Earnings",
-      value: formatCurrency(statistics.sellerNet),
-      change: `${formatCurrency(statistics.grossSales)} gross · ${formatCurrency(
-        statistics.commission
-      )} commission`,
-      icon: PaymentsRounded,
-    },
-    {
-      label: "Wallet Balance",
-      value: formatCurrency(wallet?.availableBalance),
-      change: wallet
-        ? `${formatCurrency(wallet.pendingBalance)} held in escrow`
-        : "Wallet unavailable",
-      icon: AccountBalanceWalletRounded,
-    },
-  ];
+  /*
+   * Only what needs the seller, most urgent first. Nothing here when
+   * there's nothing to do.
+   */
+  const todos = [];
 
-  const orderStats = [
-    {
-      label: "Awaiting payment",
-      value: statistics.pendingOrders ?? 0,
-      icon: AccessTimeRounded,
-    },
-    {
-      label: "Paid",
-      value: statistics.paidOrders ?? 0,
-      icon: PaymentsRounded,
-    },
-    {
-      label: "Completed",
-      value: statistics.completedOrders ?? 0,
-      icon: CheckCircleRounded,
-    },
-    {
-      label: "To deliver to store",
-      value: Math.max(
-        (statistics.paidOrders ?? 0) - (statistics.completedOrders ?? 0),
-        0
-      ),
-      icon: LocalShippingRounded,
-    },
-  ];
+  const dropoffs = statistics.awaitingDropoff ?? 0;
+  if (dropoffs > 0) {
+    todos.push({
+      key: "dropoff",
+      tone: "error",
+      title: `Bring ${plural(dropoffs, "item")} to the Biashnet store`,
+      detail: statistics.nextDropoffDeadline
+        ? `Next deadline ${formatDate(statistics.nextDropoffDeadline)} — late items are refunded to the buyer`
+        : "You have 36 hours from payment",
+      to: "/seller/orders",
+    });
+  }
 
-  if (loading) {
+  const rejected = statistics.rejectedProducts ?? 0;
+  if (rejected > 0) {
+    todos.push({
+      key: "rejected",
+      tone: "error",
+      title: `${plural(rejected, "listing")} rejected`,
+      detail: "Fix the photos or text and resubmit for review",
+      to: "/seller/products",
+    });
+  }
+
+  const lowStock = statistics.lowStockProducts ?? 0;
+  if (lowStock > 0) {
+    todos.push({
+      key: "stock",
+      tone: "warning",
+      title: `${plural(lowStock, "live listing")} almost sold out`,
+      detail: "2 or fewer left — restock to keep selling",
+      to: "/seller/products",
+    });
+  }
+
+  const inReview = statistics.pendingReviewProducts ?? 0;
+  if (inReview > 0) {
+    todos.push({
+      key: "review",
+      tone: "info",
+      title: `${plural(inReview, "listing")} under review`,
+      detail: "Nothing to do — we'll notify you when it's decided",
+      to: "/seller/products",
+    });
+  }
+
+  if (shop && profileCompletion < 100) {
+    todos.push({
+      key: "profile",
+      tone: "info",
+      title: `Finish your shop profile (${profileCompletion}%)`,
+      detail: "A complete profile helps buyers trust your shop",
+      to: "/seller/profile",
+    });
+  }
+
+  if (loading && !dashboard) {
     return <Loading label="Loading your dashboard" />;
   }
 
   return (
-    <Stack spacing={3}>
+    <Stack spacing={2}>
+      {/* Header */}
+      <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1.5}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="h5" fontWeight={900} noWrap>
+            {shop?.name || "Your shop"}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" noWrap>
+            Seller dashboard
+          </Typography>
+        </Box>
+        <Stack direction="row" spacing={0.5} alignItems="center" sx={{ flexShrink: 0 }}>
+          <Tooltip title="Refresh">
+            <span>
+              <IconButton onClick={load} disabled={loading} aria-label="Refresh">
+                <RefreshRounded />
+              </IconButton>
+            </span>
+          </Tooltip>
+          <Button component={Link} to="/seller/products/new" variant="contained" startIcon={<AddRounded />} sx={{ fontWeight: 800 }}>
+            Add product
+          </Button>
+        </Stack>
+      </Stack>
+
       {error && (
         <Alert
           severity="error"
           action={
-            <Button
-              color="inherit"
-              size="small"
-              startIcon={<RefreshRounded />}
-              onClick={load}
-            >
+            <Button color="inherit" size="small" onClick={load}>
               Retry
             </Button>
           }
@@ -431,501 +362,174 @@ export default function Dashboard() {
         </Alert>
       )}
 
-      {/* Welcome */}
-      <Box
-        sx={{
-          p: { xs: 2.5, md: 3.5 },
-          borderRadius: 3,
-          color: "primary.contrastText",
-          bgcolor: "primary.main",
-          overflow: "hidden",
-          position: "relative",
-        }}
-      >
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          justifyContent="space-between"
-          alignItems={{ xs: "flex-start", sm: "center" }}
-          spacing={2}
-        >
-          <Box>
-            <Typography
-              variant="h4"
-              fontWeight={900}
-              sx={{ fontSize: { xs: "1.7rem", md: "2.1rem" } }}
-            >
-              {shop?.name || "Seller Dashboard"}
-            </Typography>
-
-            <Typography
-              sx={{
-                mt: 0.75,
-                color: "rgba(255,255,255,0.85)",
-              }}
-            >
-              Manage your shop, products, orders and sales.
-            </Typography>
-          </Box>
-
-          <Button
-            component={Link}
-            to="/seller/products/new"
-            variant="contained"
-            startIcon={<AddRounded />}
-            sx={{
-              bgcolor: "#fff",
-              color: "primary.main",
-              fontWeight: 800,
-              "&:hover": {
-                bgcolor: "grey.100",
-              },
-            }}
-          >
-            Add Product
-          </Button>
-        </Stack>
-      </Box>
-
-      {/* Statistics */}
-      <Grid container spacing={2}>
-        {stats.map((stat) => (
-          <Grid item xs={12} sm={6} lg={3} key={stat.label}>
-            <StatCard {...stat} />
-          </Grid>
-        ))}
+      {/* Four numbers — two per row on a phone */}
+      <Grid container spacing={1.5}>
+        <Grid size={{ xs: 6, md: 3 }}>
+          <Tile
+            icon={AccountBalanceWalletRounded}
+            label="Available to withdraw"
+            value={wallet ? formatCurrency(wallet.availableBalance) : "—"}
+            caption={wallet ? `${formatCurrency(wallet.pendingBalance)} held until delivery` : "Wallet unavailable"}
+            action={
+              wallet && Number(wallet.availableBalance) > 0 ? (
+                <Button component={Link} to="/seller/wallet" size="small" sx={{ mt: 0.5, px: 0, fontWeight: 800, minWidth: 0 }}>
+                  Withdraw
+                </Button>
+              ) : null
+            }
+          />
+        </Grid>
+        <Grid size={{ xs: 6, md: 3 }}>
+          <Tile
+            icon={PaymentsRounded}
+            label="Earnings"
+            value={formatCurrency(statistics.sellerNet)}
+            caption={`After ${formatCurrency(statistics.commission)} commission`}
+          />
+        </Grid>
+        <Grid size={{ xs: 6, md: 3 }}>
+          <Tile
+            icon={ShoppingBagRounded}
+            label="Orders"
+            value={statistics.totalOrders ?? 0}
+            caption={`${statistics.paidOrders ?? 0} paid · ${statistics.completedOrders ?? 0} completed`}
+          />
+        </Grid>
+        <Grid size={{ xs: 6, md: 3 }}>
+          <Tile
+            icon={Inventory2Rounded}
+            label="Live listings"
+            value={statistics.activeProducts ?? 0}
+            caption={`of ${plural(statistics.totalProducts ?? 0, "listing")}`}
+          />
+        </Grid>
       </Grid>
 
-      {/* Quick actions */}
-      <Card
-        sx={{
-          borderRadius: 3,
-          border: "1px solid",
-          borderColor: "divider",
-          boxShadow: "none",
-        }}
-      >
-        <CardContent sx={{ p: 2.5 }}>
-          <SectionHeader title="Quick Actions" />
+      {/* What needs doing */}
+      <Paper variant="outlined" sx={{ px: 2, py: 1.5, borderRadius: 3 }}>
+        {todos.length === 0 ? (
+          <Stack direction="row" spacing={1.5} alignItems="center">
+            <CheckCircleRounded color="success" fontSize="small" />
+            <Typography variant="body2" fontWeight={700}>
+              You're all caught up — nothing needs your attention.
+            </Typography>
+          </Stack>
+        ) : (
+          <>
+            <Typography fontWeight={800} sx={{ mb: 0.25 }}>
+              To do
+            </Typography>
+            <Stack divider={<Divider flexItem />}>
+              {todos.map(({ key, ...todo }) => (
+                <TodoRow key={key} {...todo} />
+              ))}
+            </Stack>
+          </>
+        )}
+      </Paper>
 
-          <Grid container spacing={1.5}>
-            <Grid item xs={6} sm={3}>
-              <Button
-                component={Link}
-                to="/seller/products/new"
-                fullWidth
-                variant="contained"
-                startIcon={<AddRounded />}
-                sx={{
-                  py: 1.4,
-                  fontWeight: 800,
-                  borderRadius: 2,
-                }}
-              >
-                Add Product
-              </Button>
-            </Grid>
+      {/* Recent orders + this week */}
+      <Grid container spacing={1.5}>
+        <Grid size={{ xs: 12, md: 7 }}>
+          <Paper variant="outlined" sx={{ p: 2, borderRadius: 3, height: "100%" }}>
+            <CardHeader title="Recent orders" action="All orders" to="/seller/orders" />
 
-            <Grid item xs={6} sm={3}>
-              <Button
-                component={Link}
-                to="/seller/wallet"
-                fullWidth
-                variant="outlined"
-                startIcon={<AccountBalanceWalletRounded />}
-                sx={{
-                  py: 1.4,
-                  fontWeight: 800,
-                  borderRadius: 2,
-                }}
-              >
-                Withdraw
-              </Button>
-            </Grid>
-
-            <Grid item xs={6} sm={3}>
-              <Button
-                component={Link}
-                to="/seller/orders"
-                fullWidth
-                variant="outlined"
-                startIcon={<ShoppingBagRounded />}
-                sx={{
-                  py: 1.4,
-                  fontWeight: 800,
-                  borderRadius: 2,
-                }}
-              >
-                Orders
-              </Button>
-            </Grid>
-
-            <Grid item xs={6} sm={3}>
-              <Button
-                component={Link}
-                to="/seller/promotions"
-                fullWidth
-                variant="outlined"
-                startIcon={<TrendingUpRounded />}
-                sx={{
-                  py: 1.4,
-                  fontWeight: 800,
-                  borderRadius: 2,
-                }}
-              >
-                Promotions
-              </Button>
-            </Grid>
-          </Grid>
-        </CardContent>
-      </Card>
-
-      {/* Order overview + sales */}
-      <Grid container spacing={2}>
-        <Grid item xs={12} lg={5}>
-          <Card
-            sx={{
-              height: "100%",
-              borderRadius: 3,
-              border: "1px solid",
-              borderColor: "divider",
-              boxShadow: "none",
-            }}
-          >
-            <CardContent sx={{ p: 2.5 }}>
-              <SectionHeader
-                title="Order Overview"
-                action="View orders"
-                to="/seller/orders"
-              />
-
-              <Stack spacing={1.5}>
-                {orderStats.map((item) => {
-                  const Icon = item.icon;
+            {recentOrders.length === 0 ? (
+              <Stack direction="row" spacing={1.5} alignItems="center" sx={{ py: 1.5, color: "text.secondary" }}>
+                <LocalShippingRounded fontSize="small" />
+                <Typography variant="body2">No orders yet. They'll appear here when a buyer pays.</Typography>
+              </Stack>
+            ) : (
+              <Stack divider={<Divider flexItem />}>
+                {recentOrders.slice(0, RECENT_ORDER_LIMIT).map((order) => {
+                  const items = Array.isArray(order.items) ? order.items : [];
+                  const summary =
+                    items.map((item) => item.title || item.name).filter(Boolean).join(", ") ||
+                    order.productName ||
+                    plural(items.length || 1, "item");
+                  const label = orderLabel(order);
+                  const chip = ORDER_CHIP[label] || ORDER_CHIP["Awaiting payment"];
+                  const ChipIcon = chip.icon;
 
                   return (
-                    <Stack
-                      key={item.label}
-                      direction="row"
-                      alignItems="center"
-                      justifyContent="space-between"
-                      sx={{
-                        p: 1.5,
-                        borderRadius: 2,
-                        bgcolor: "action.hover",
-                      }}
-                    >
-                      <Stack direction="row" alignItems="center" spacing={1.5}>
-                        <Icon color="primary" fontSize="small" />
-
-                        <Typography fontWeight={600}>
-                          {item.label}
+                    <Stack key={order.id} direction="row" spacing={1.5} alignItems="center" sx={{ py: 1 }}>
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography variant="body2" fontWeight={700} noWrap>
+                          {summary}
                         </Typography>
-                      </Stack>
-
-                      <Typography fontWeight={900}>
-                        {item.value}
+                        <Typography variant="caption" color="text.secondary" noWrap component="div">
+                          #{order.orderId || order.id}
+                        </Typography>
+                      </Box>
+                      <Typography variant="body2" fontWeight={800} sx={{ whiteSpace: "nowrap" }}>
+                        {formatCurrency(order.sellerNet)}
                       </Typography>
+                      <Chip
+                        size="small"
+                        variant="outlined"
+                        color={chip.color}
+                        icon={<ChipIcon sx={{ fontSize: 15 }} />}
+                        label={label}
+                        sx={{ display: { xs: "none", sm: "inline-flex" } }}
+                      />
                     </Stack>
                   );
                 })}
               </Stack>
-            </CardContent>
-          </Card>
+            )}
+          </Paper>
         </Grid>
 
-        <Grid item xs={12} lg={7}>
-          <Card
-            sx={{
-              height: "100%",
-              borderRadius: 3,
-              border: "1px solid",
-              borderColor: "divider",
-              boxShadow: "none",
-            }}
-          >
-            <CardContent sx={{ p: 2.5 }}>
-              <SectionHeader
-                title="Sales This Week"
-                action="Analytics"
-                to="/seller/analytics"
-              />
+        <Grid size={{ xs: 12, md: 5 }}>
+          <Paper variant="outlined" sx={{ p: 2, borderRadius: 3, height: "100%" }}>
+            <CardHeader title="This week" action="Analytics" to="/seller/analytics" />
+            <Typography variant="h6" fontWeight={900} sx={{ lineHeight: 1.2 }}>
+              {formatCurrency(weekTotal)}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Earned from paid orders, last 7 days
+            </Typography>
 
-              <Typography
-                variant="h5"
-                fontWeight={900}
-                sx={{ mb: 2 }}
-              >
-                {formatCurrency(weekTotal)}
-              </Typography>
-
-              <Box
-                sx={{
-                  height: 180,
-                  display: "flex",
-                  alignItems: "flex-end",
-                  gap: { xs: 1, sm: 2 },
-                  px: 1,
-                }}
-              >
-                {salesData.map((item) => (
-                  <Stack
-                    key={item.time}
-                    spacing={0.75}
-                    alignItems="center"
-                    sx={{ flex: 1, height: "100%", justifyContent: "flex-end" }}
-                  >
+            <Box
+              sx={{ height: 96, display: "flex", alignItems: "flex-end", gap: 1, mt: 1.5 }}
+              role="img"
+              aria-label={`Earnings per day: ${salesData.map((d) => `${d.label} ${formatCurrency(d.value)}`).join(", ")}`}
+            >
+              {salesData.map((item) => (
+                <Tooltip key={item.time} title={`${item.label}: ${formatCurrency(item.value)}`}>
+                  <Stack spacing={0.5} alignItems="center" sx={{ flex: 1, height: "100%", justifyContent: "flex-end" }}>
                     <Box
                       sx={{
                         width: "100%",
-                        maxWidth: 42,
-                        height: `${Math.max(
-                          (item.value / maxSale) * 130,
-                          8
-                        )}px`,
-                        borderRadius: "6px 6px 2px 2px",
-                        bgcolor:
-                          item.value > 0 ? "primary.main" : "action.selected",
-                        transition: "height 0.3s ease",
+                        maxWidth: 28,
+                        height: `${Math.max((item.value / maxSale) * 72, item.value > 0 ? 4 : 2)}px`,
+                        borderRadius: "4px 4px 0 0",
+                        bgcolor: item.value > 0 ? "primary.main" : "action.selected",
                       }}
                     />
-
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                    >
+                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: 10 }}>
                       {item.label}
                     </Typography>
                   </Stack>
-                ))}
-              </Box>
-            </CardContent>
-          </Card>
+                </Tooltip>
+              ))}
+            </Box>
+          </Paper>
         </Grid>
       </Grid>
 
-      {/* Recent orders */}
-      <Card
-        sx={{
-          borderRadius: 3,
-          border: "1px solid",
-          borderColor: "divider",
-          boxShadow: "none",
-        }}
-      >
-        <CardContent sx={{ p: 2.5 }}>
-          <SectionHeader
-            title="Recent Orders"
-            action="View all"
-            to="/seller/orders"
-          />
-
-          {recentOrders.length === 0 ? (
-            <Typography color="text.secondary" sx={{ py: 2 }}>
-              No orders yet. They will show up here as soon as a buyer
-              checks out one of your products.
-            </Typography>
-          ) : (
-            <Stack divider={<Divider />} spacing={0}>
-              {recentOrders.map((order) => {
-                const itemCount = Array.isArray(order.items)
-                  ? order.items.length
-                  : 0;
-
-                const summary = Array.isArray(order.items)
-                  ? order.items
-                      .map((item) => item.title || item.name)
-                      .filter(Boolean)
-                      .join(", ")
-                  : "";
-
-                return (
-                  <Stack
-                    key={order.id}
-                    direction={{ xs: "column", sm: "row" }}
-                    spacing={1.5}
-                    alignItems={{ xs: "flex-start", sm: "center" }}
-                    justifyContent="space-between"
-                    sx={{ py: 2 }}
-                  >
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography fontWeight={800}>
-                        #{order.orderId || order.id}
-                      </Typography>
-
-                      <Typography
-                        variant="body2"
-                        color="text.secondary"
-                        noWrap
-                      >
-                        {summary ||
-                          `${itemCount} item${itemCount === 1 ? "" : "s"}`}
-                      </Typography>
-                    </Box>
-
-                    <Stack
-                      direction="row"
-                      alignItems="center"
-                      spacing={1.5}
-                      flexWrap="wrap"
-                    >
-                      <Typography fontWeight={800}>
-                        {formatCurrency(order.sellerNet)}
-                      </Typography>
-
-                      <StatusChip status={orderLabel(order)} />
-                    </Stack>
-                  </Stack>
-                );
-              })}
-            </Stack>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Products */}
-      <Card
-        sx={{
-          borderRadius: 3,
-          border: "1px solid",
-          borderColor: "divider",
-          boxShadow: "none",
-        }}
-      >
-        <CardContent sx={{ p: 2.5 }}>
-          <SectionHeader
-            title="Your Products"
-            action="Manage products"
-            to="/seller/products"
-          />
-
-          {recentProducts.length === 0 ? (
-            <Typography color="text.secondary" sx={{ py: 2 }}>
-              You have not listed any products yet.
-            </Typography>
-          ) : (
-            <Grid container spacing={2}>
-              {recentProducts.map((product) => {
-                const stock = Number(product.stock || 0);
-
-                return (
-                  <Grid item xs={12} sm={4} key={product.id}>
-                    <Box
-                      sx={{
-                        p: 2,
-                        borderRadius: 2,
-                        bgcolor: "action.hover",
-                        height: "100%",
-                      }}
-                    >
-                      <Typography fontWeight={800} noWrap>
-                        {product.title || product.name || "Untitled product"}
-                      </Typography>
-
-                      <Typography
-                        color="primary"
-                        fontWeight={800}
-                        sx={{ mt: 0.5 }}
-                      >
-                        {formatCurrency(product.price)}
-                      </Typography>
-
-                      <Stack
-                        direction="row"
-                        spacing={2}
-                        sx={{ mt: 1.5 }}
-                        alignItems="center"
-                      >
-                        <Typography variant="caption" color="text.secondary">
-                          {stock} in stock
-                        </Typography>
-
-                        {(() => {
-                          const state = listingState(product);
-                          return (
-                            <Chip
-                              size="small"
-                              variant="outlined"
-                              color={state.color}
-                              label={state.label}
-                            />
-                          );
-                        })()}
-                      </Stack>
-
-                      {stock <= 2 && (
-                        <Chip
-                          icon={<WarningAmberRounded />}
-                          label={stock === 0 ? "Out of stock" : "Low stock"}
-                          size="small"
-                          color="warning"
-                          sx={{ mt: 1.5 }}
-                        />
-                      )}
-                    </Box>
-                  </Grid>
-                );
-              })}
-            </Grid>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Seller growth CTA */}
-      <Card
-        sx={{
-          borderRadius: 3,
-          bgcolor: "action.hover",
-          boxShadow: "none",
-        }}
-      >
-        <CardContent sx={{ p: { xs: 2.5, md: 3 } }}>
-          <Stack
-            direction={{ xs: "column", md: "row" }}
-            justifyContent="space-between"
-            alignItems={{ xs: "flex-start", md: "center" }}
-            spacing={2}
-          >
-            <Box>
-              <Typography variant="h6" fontWeight={900}>
-                Grow your BIASHNET shop
-              </Typography>
-
-              <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-                Add more products and use promotions to reach more buyers.
-              </Typography>
-
-              <LinearProgress
-                variant="determinate"
-                value={profileCompletion}
-                sx={{
-                  mt: 2,
-                  maxWidth: 360,
-                  height: 7,
-                  borderRadius: 10,
-                }}
-              />
-
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ display: "block", mt: 0.75 }}
-              >
-                Shop profile completion: {profileCompletion}%
-              </Typography>
-            </Box>
-
-            <Button
-              component={Link}
-              to="/seller/profile"
-              variant="outlined"
-              endIcon={<ArrowForwardRounded />}
-              sx={{ fontWeight: 800 }}
-            >
-              Complete Shop Profile
-            </Button>
-          </Stack>
-        </CardContent>
-      </Card>
+      {/* Quiet link row for the rest */}
+      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+        <Button component={Link} to="/seller/products" size="small" startIcon={<Inventory2Rounded />}>
+          My products
+        </Button>
+        <Button component={Link} to="/seller/wallet" size="small" startIcon={<AccountBalanceWalletRounded />}>
+          Wallet
+        </Button>
+        <Button component={Link} to="/seller/profile" size="small" startIcon={<PersonRounded />}>
+          Shop profile
+        </Button>
+      </Stack>
     </Stack>
   );
 }
