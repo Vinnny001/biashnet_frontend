@@ -170,6 +170,27 @@ function StatCard({ label, value, change, icon: Icon }) {
   );
 }
 
+/*
+ * What a listing's state really is for buyers. `isActive` is only the
+ * seller's own on/off switch; a listing is live only when it has also been
+ * approved. Labelling by the switch alone showed "Active" on listings that
+ * were still being reviewed, or had been rejected.
+ */
+function listingState(product) {
+  const status = String(product.status || "pending").toLowerCase();
+
+  if (status === "pending") return { label: "Under review", color: "warning" };
+  if (status === "rejected") return { label: "Rejected", color: "error" };
+  // Same rule buyers are shown by: approved AND switched on.
+  if (status === "approved" || status === "active") {
+    return product.isActive === true
+      ? { label: "Live", color: "success" }
+      : { label: "Switched off", color: "default" };
+  }
+
+  return { label: "Not live", color: "default" };
+}
+
 function SectionHeader({ title, action, to }) {
   return (
     <Stack
@@ -818,12 +839,17 @@ export default function Dashboard() {
                           {stock} in stock
                         </Typography>
 
-                        <Chip
-                          size="small"
-                          variant="outlined"
-                          color={product.isActive ? "success" : "default"}
-                          label={product.isActive ? "Active" : "Inactive"}
-                        />
+                        {(() => {
+                          const state = listingState(product);
+                          return (
+                            <Chip
+                              size="small"
+                              variant="outlined"
+                              color={state.color}
+                              label={state.label}
+                            />
+                          );
+                        })()}
                       </Stack>
 
                       {stock <= 2 && (
