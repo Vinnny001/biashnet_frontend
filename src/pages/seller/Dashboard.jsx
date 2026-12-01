@@ -270,7 +270,7 @@ export default function Dashboard() {
       tone: "error",
       title: `Bring ${plural(dropoffs, "item")} to the Biashnet store`,
       detail: statistics.nextDropoffDeadline
-        ? `Next deadline ${formatDate(statistics.nextDropoffDeadline)} — late items are refunded to the buyer`
+        ? `Next deadline ${formatDate(statistics.nextDropoffDeadline)} — late items leads to a refund to the buyer`
         : "You have 36 hours from payment",
       to: "/seller/orders",
     });
