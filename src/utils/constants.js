@@ -41,7 +41,7 @@ const API_URLS = {
 
   production:
     import.meta.env.VITE_API_BASE_URL ||
-    "https://biashnet-backend-src.onrender.com/api",
+    "https://biashnet-backend.onrender.com/api",
 
 };
 
@@ -72,11 +72,11 @@ Handles:
 const PAYMENT_API_URLS = {
   development:
     import.meta.env.VITE_PAYMENT_API_BASE_URL ||
-    "https://biashnet-mpesa-api-src.onrender.com/api",
+    "https://biashnet-mpesa-api-j49w.onrender.com/api",
 
   production:
     import.meta.env.VITE_PAYMENT_API_BASE_URL ||
-    "https://biashnet-mpesa-api-src.onrender.com/api",
+    "https://biashnet-mpesa-api-j49w.onrender.com/api",
 };
 
 export const PAYMENT_API_BASE_URL =
@@ -109,9 +109,24 @@ UPLOAD SERVER
 =========================================================
 */
 
+/*
+ * Never default to localhost in a production build: on a phone,
+ * "localhost" is the phone itself, so every upload failed with a
+ * Network Error.
+ */
+const UPLOAD_URLS = {
+  development:
+    import.meta.env.VITE_UPLOAD_SERVER_URL ||
+    "http://localhost:5050",
+
+  production:
+    import.meta.env.VITE_UPLOAD_SERVER_URL ||
+    "https://biashnet-upload.onrender.com",
+};
+
 export const UPLOAD_API_BASE_URL =
-  import.meta.env.VITE_UPLOAD_SERVER_URL ||
-  "http://localhost:5050";
+  UPLOAD_URLS[APP_ENV] ||
+  UPLOAD_URLS.production;
 
 
 /*

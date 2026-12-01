@@ -4,6 +4,7 @@ import {
   API_BASE_URL,
   PAYMENT_API_BASE_URL,
   STORAGE_KEYS,
+  UPLOAD_API_BASE_URL,
 } from "../utils/constants";
 
 import { storage } from "../utils/storage";
@@ -428,9 +429,8 @@ installRetry(paymentApi);
 |--------------------------------------------------------------------------
 */
 
-const UPLOAD_SERVER_URL =
-  import.meta.env?.VITE_UPLOAD_SERVER_URL ||
-  "http://localhost:5050";
+// One definition, in utils/constants.js, so the app and the build agree.
+const UPLOAD_SERVER_URL = UPLOAD_API_BASE_URL;
 
 
 const uploadApi = axios.create({
