@@ -5,6 +5,8 @@ import StorefrontIcon from "@mui/icons-material/Storefront";
 import HomeWorkIcon from "@mui/icons-material/HomeWork";
 import MiscellaneousServicesIcon from "@mui/icons-material/MiscellaneousServices";
 import CampaignIcon from "@mui/icons-material/Campaign";
+import SeasonalBanner from "../../seasonal/SeasonalBanner";
+import SeasonalSparkles from "../../seasonal/SeasonalSparkles";
 
 const CYCLING_WORDS = ["food", "clothes", "electronics", "books", "utensils", "housing", "everything..."];
 
@@ -62,6 +64,7 @@ export default function Landing() {
       {/* Hero */}
       <Box
         sx={{
+          position: "relative",
           minHeight: { xs: 320, md: 420 },
           display: "flex",
           alignItems: "center",
@@ -71,7 +74,8 @@ export default function Landing() {
             `linear-gradient(135deg, ${theme.palette.primary.dark} 0%, ${theme.palette.primary.main} 60%, ${theme.palette.secondary.main || theme.palette.primary.light} 100%)`
         }}
       >
-        <Stack spacing={3} sx={{ maxWidth: 580 }}>
+        <SeasonalSparkles page="home" />
+        <Stack spacing={3} sx={{ maxWidth: 580, position: "relative" }}>
           <Typography
             variant="h2"
             sx={{ fontWeight: 800, color: "#fff", lineHeight: 1.15 }}
@@ -106,6 +110,8 @@ export default function Landing() {
       </Box>
 
       <Box sx={{ px: { xs: 2, md: 6 }, py: 6 }}>
+        <SeasonalBanner page="home" sx={{ mt: -3, mb: 4 }} />
+
         {/* Categories */}
         <Typography variant="h5" fontWeight={700} sx={{ mb: 3 }}>
           Browse by category

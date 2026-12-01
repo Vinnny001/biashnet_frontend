@@ -46,6 +46,7 @@ import { Outlet } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { useUnreadNotifications } from "../hooks/useUnreadNotifications";
 import AccountSwitcher from "../components/common/AccountSwitcher";
+import SeasonalBanner from "../seasonal/SeasonalBanner";
 
 const sellerLinks = [
   {
@@ -619,6 +620,7 @@ export default function SellerLayout() {
           mx: { md: "auto" },
         }}
       >
+        <SeasonalBanner page="seller" />
         <Outlet />
       </Box>
 

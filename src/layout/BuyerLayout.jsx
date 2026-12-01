@@ -42,6 +42,7 @@ import { useCart } from "../hooks/useCart";
 import { useUnreadNotifications } from "../hooks/useUnreadNotifications";
 import { useThemeMode } from "../context/ThemeContext";
 import AccountSwitcher from "../components/common/AccountSwitcher";
+import SeasonalBanner from "../seasonal/SeasonalBanner";
 
 const NAV = [
   { label: "Home", to: "/buyer/products", icon: HomeRoundedIcon },
@@ -512,6 +513,7 @@ export default function BuyerLayout() {
           },
         }}
       >
+        <SeasonalBanner page="buyer" />
         <Outlet />
       </Box>
 
