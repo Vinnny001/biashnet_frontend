@@ -26,7 +26,17 @@ import { announceNotificationsChanged } from "../hooks/useUnreadNotifications";
  * a channel that doesn't exist yet on the device falls back to its
  * default (IMPORTANCE_DEFAULT), which never shows a heads-up banner.
  */
-export const NOTIFICATION_CHANNEL_ID = "biashnet_default";
+export const NOTIFICATION_CHANNEL_ID = "biashnet_alerts";
+
+/*
+ * The channel every earlier version used. Android fixes a channel's
+ * importance the moment it's first created and never lets the app raise it
+ * afterwards, so phones that created it before it was high-importance kept
+ * getting pushes silently in the shade with no pop-up. A new ID is the only
+ * way to give those phones a fresh, pop-up channel; the old one is removed
+ * so it doesn't linger in the phone's settings.
+ */
+const RETIRED_CHANNEL_IDS = ["biashnet_default"];
 
 let registered = false;
 
@@ -37,25 +47,25 @@ export async function registerPushNotifications() {
 
   try {
     /*
-     * IMPORTANCE_HIGH (4) — anything lower (the Android default is
-     * IMPORTANCE_DEFAULT = 3) delivers the notification silently into
-     * the shade instead of popping up as a heads-up banner. Must be
-     * created before the first notification arrives; changing an
-     * existing channel's importance later has no effect (Android only
-     * honors it at creation), so if a lower-importance channel with
-     * this same ID was ever created on a device before this shipped,
-     * that device needs the app reinstalled or the channel deleted by
-     * hand in system settings to pick up the new importance.
+     * IMPORTANCE_MAX (5) — pops up on screen as a heads-up banner, with
+     * sound, for every account's notifications (buyer and seller alike:
+     * pushes go to the person's phone whichever account is open). Must
+     * exist before the first notification arrives.
      */
     await PushNotifications.createChannel({
       id: NOTIFICATION_CHANNEL_ID,
-      name: "Biashnet Notifications",
-      description: "Order, payment, and delivery updates",
-      importance: 4,
+      name: "Biashnet alerts",
+      description: "Orders, payments, deliveries and listing updates for your buyer and seller accounts",
+      importance: 5,
       visibility: 1,
       sound: "default",
       vibration: true,
+      lights: true,
     });
+
+    await Promise.all(
+      RETIRED_CHANNEL_IDS.map((id) => PushNotifications.deleteChannel({ id }).catch(() => {}))
+    );
 
     let permission = await PushNotifications.checkPermissions();
 
@@ -121,7 +131,7 @@ export function attachPushListeners({ getUserId }) {
     // instead of showing it, so on its own this would be silent. The
     // banner comes from presentationOptions ("alert") in
     // capacitor.config.json: the plugin then posts a native notification
-    // on the message's channelId (biashnet_default, IMPORTANCE_HIGH).
+    // on the message's channelId (biashnet_alerts, IMPORTANCE_MAX).
     // That config is baked in at build time — `npx cap sync` and rebuild
     // the APK after changing it.
     console.log("Push received (foreground):", notification);
