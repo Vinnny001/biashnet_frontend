@@ -26,6 +26,8 @@ import {
   AddRounded,
   AnalyticsRounded,
   ChatRounded,
+  DarkModeRounded,
+  LightModeRounded,
   DashboardRounded,
   Inventory2Rounded,
   LogoutRounded,
@@ -44,6 +46,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Outlet } from "react-router-dom";
 
 import { useAuth } from "../hooks/useAuth";
+import { useThemeMode } from "../context/ThemeContext";
 import { useUnreadNotifications } from "../hooks/useUnreadNotifications";
 import AccountSwitcher from "../components/common/AccountSwitcher";
 import SeasonalBanner from "../seasonal/SeasonalBanner";
@@ -145,6 +148,8 @@ export default function SellerLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { logout } = useAuth();
+  // Same theme setting as the buyer side, so the choice carries across accounts.
+  const { isDark, changeTheme } = useThemeMode();
   // Seller updates only — never this person's buyer notifications.
   const { count: unreadNotifications } = useUnreadNotifications("SELLER");
 
@@ -278,6 +283,15 @@ export default function SellerLayout() {
                 >
                   <NotificationsNoneRounded />
                 </Badge>
+              </IconButton>
+            </Tooltip>
+
+            <Tooltip title={isDark ? "Light mode" : "Dark mode"}>
+              <IconButton
+                onClick={() => changeTheme(isDark ? "light" : "dark")}
+                aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              >
+                {isDark ? <LightModeRounded /> : <DarkModeRounded />}
               </IconButton>
             </Tooltip>
 
